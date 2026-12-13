@@ -1,0 +1,150 @@
+server:
+  port: 24081
+  shutdown: graceful
+
+spring:
+  application:
+    name: tenedos
+  threads:
+    virtual:
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 10s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    tags:
+      application: tenedos-proxy
+
+logging:
+  level:
+    tr.bitforge.tenedos: INFO
+    io.netty: WARN
+
+tenedos:
+  http:
+    enabled: true
+    port: 24443
+    max-body-bytes: 16777216
+  http3:
+    enabled: true
+    port: 24443
+    max-idle-timeout-millis: 30000
+  grpc:
+    enabled: true
+    port: 24090
+    max-inbound-message-bytes: 4194304
+  tls:
+    keystore: classpath:tls/dev-keystore.p12
+    password: changeit
+    alias: tenedos
+  engine:
+    global-max-concurrency: 512
+    global-low-priority-factor: 0.5
+    maintenance-interval-millis: 500
+    health-check-interval-millis: 5000
+    health-check-timeout-millis: 1000
+  upstream:
+    connect-timeout-millis: 1000
+  clusters:
+    - id: orders
+      strategy: p2c
+      limiter:
+        algorithm: gradient2
+        initial-limit: 12
+        min-limit: 4
+        max-limit: 128
+        backoff-ratio: 0.9
+        congestion-ratio: 2.0
+        congestion-backoff: 0.95
+        queue-size: 4
+        short-window-millis: 1000
+        long-window-millis: 10000
+      circuit:
+        window-size: 50
+        minimum-requests: 20
+        failure-rate-threshold: 0.5
+        open-millis: 3000
+        half-open-permits: 3
+        half-open-successes-to-close: 3
+      outlier:
+        consecutive-5xx: 3
+        consecutive-gateway-failures: 3
+        consecutive-local-origin-failures: 3
+        base-ejection-millis: 5000
+        max-ejection-millis: 60000
+        max-ejection-percent: 0.5
+        healthy-panic-threshold: 0.5
+        successful-probes-to-recover: 3
+        max-probe-concurrency: 1
+      endpoints:
+        - id: orders-1
+          uri: http://127.0.0.1:24001
+          weight: 1.0
+          health-path: /health
+        - id: orders-2
+          uri: http://127.0.0.1:24002
+          weight: 1.0
+          health-path: /health
+    - id: orders-shadow
+      strategy: p2c
+      limiter:
+        algorithm: static
+        initial-limit: 64
+      endpoints:
+        - id: shadow-1
+          uri: http://127.0.0.1:24010
+          weight: 1.0
+          health-path: /health
+    - id: orders-grpc
+      strategy: p2c
+      limiter:
+        algorithm: gradient2
+        initial-limit: 16
+        min-limit: 4
+        max-limit: 128
+        queue-size: 2
+      circuit:
+        window-size: 50
+        minimum-requests: 20
+        failure-rate-threshold: 0.5
+        open-millis: 3000
+      endpoints:
+        - id: orders-grpc-1
+          uri: http://127.0.0.1:24100
+          weight: 1.0
+        - id: orders-grpc-2
+          uri: http://127.0.0.1:24101
+          weight: 1.0
+  routes:
+    - id: orders-http
+      host: "*"
+      path: /
+      cluster: orders
+      max-concurrency: 256
+      low-priority-factor: 0.5
+      high-priority-bonus: 1.25
+      timeout-millis: 3000
+      retry-enabled: true
+      retry-max-attempts: 2
+      retry-token-ratio: 0.2
+      retry-max-tokens: 10
+      retry-on: [CONNECT_FAILURE, TIMEOUT, PROTOCOL_ERROR]
+      mirror-enabled: true
+      mirror-percentage: 10
+      mirror-cluster: orders-shadow
+    - id: grpc-echo
+      host: "*"
+      path: /tenedos.demo.Echo
+      cluster: orders-grpc
+      max-concurrency: 64
+      timeout-millis: 2000
+      retry-enabled: false
+      mirror-enabled: false

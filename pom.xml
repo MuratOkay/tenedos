@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.2.0</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>tr.bitforge</groupId>
+    <artifactId>tenedos-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+
+    <name>tenedos</name>
+    <description>Adaptive HTTP/3 and gRPC load-shedding reverse proxy</description>
+
+    <modules>
+        <module>tenedos-core</module>
+        <module>tenedos-server</module>
+        <module>tenedos-demo</module>
+    </modules>
+
+    <properties>
+        <java.version>25</java.version>
+        <maven.compiler.release>25</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+        <!--
+          The HTTP/3 incubator codec (0.0.30.Final) is compiled against Netty 4.1.122.Final.
+          Boot 4.2 manages Netty 4.2.x, so the data plane pins Netty to the exact version the
+          QUIC/HTTP/3 native codec is tested with. The control plane (Tomcat/MVC) does not use
+          Netty at all, so this pin is isolated from Spring internals.
+        -->
+        <netty.version>4.1.122.Final</netty.version>
+        <netty.http3.version>0.0.30.Final</netty.http3.version>
+
+        <!-- gRPC is not managed by the Boot 4.2 BOM. -->
+        <grpc.version>1.86.0</grpc.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>io.grpc</groupId>
+                <artifactId>grpc-bom</artifactId>
+                <version>${grpc.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>tr.bitforge</groupId>
+                <artifactId>tenedos-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-maven-plugin</artifactId>
+                    <configuration>
+                        <layers>
+                            <enabled>true</enabled>
+                        </layers>
+                    </configuration>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
+</project>

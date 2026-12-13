@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <title>L7 Adaptive Proxy — live state</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <style>
+        :root { --bg:#0b1020; --card:#121a33; --line:#22305c; --text:#e6ecff; --muted:#8ea0cc;
+                --green:#3ddc97; --amber:#ffc857; --red:#ff6b6b; --accent:#6ea8fe; }
+        * { box-sizing: border-box; }
+        body { margin:0; font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace; background:var(--bg); color:var(--text); }
+        header { padding:18px 24px; border-bottom:1px solid var(--line); display:flex; gap:24px; align-items:baseline; flex-wrap:wrap; }
+        h1 { font-size:17px; margin:0; letter-spacing:.02em; }
+        .sub { color:var(--muted); font-size:12px; }
+        main { padding:18px 24px 40px; display:grid; gap:18px; grid-template-columns:repeat(auto-fit,minmax(430px,1fr)); }
+        .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+        .card h2 { font-size:14px; margin:0 0 10px; display:flex; justify-content:space-between; align-items:center; }
+        .pill { font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid var(--line); color:var(--muted); }
+        table { width:100%; border-collapse:collapse; font-size:12px; }
+        th,td { text-align:left; padding:6px 4px; border-bottom:1px solid rgba(34,48,92,.55); white-space:nowrap; }
+        th { color:var(--muted); font-weight:500; }
+        .ok { color:var(--green); } .warn { color:var(--amber); } .bad { color:var(--red); }
+        .bar { height:6px; background:#1b2547; border-radius:3px; overflow:hidden; min-width:80px; }
+        .bar > i { display:block; height:100%; background:linear-gradient(90deg,#3ddc97,#6ea8fe); }
+        input,button { background:#0f1730; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:4px 8px; font:inherit; font-size:12px; }
+        button { cursor:pointer; } button:hover { border-color:var(--accent); }
+        .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px; }
+        .footer { color:var(--muted); font-size:11px; padding:0 24px 24px; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Adaptive HTTP/3 &amp; gRPC load-shedding proxy</h1>
+    <span class="sub" id="clock">waiting for state…</span>
+    <span class="sub">admin API: <code>/admin/state</code> · metrics: <a href="/actuator/prometheus" style="color:var(--accent)">/actuator/prometheus</a></span>
+</header>
+<main>
+    <section class="card">
+        <h2>Global admission <span class="pill" id="global"></span></h2>
+        <table><thead><tr><th>limit</th><th>in flight</th></tr></thead><tbody id="globalBody"></tbody></table>
+    </section>
+    <section class="card" style="grid-column:1/-1">
+        <h2>Clusters <span class="pill">adaptive limit · breaker · ejections</span></h2>
+        <div id="clusters"></div>
+    </section>
+    <section class="card" style="grid-column:1/-1">
+        <h2>Routes <span class="pill">attempts · sheds · retries · mirrors</span></h2>
+        <table>
+            <thead><tr><th>route</th><th>match</th><th>cluster</th><th>inflight / budget</th><th>attempts</th><th>sheds</th><th>retries</th><th>mirrored</th><th>mirror %</th></tr></thead>
+            <tbody id="routes"></tbody>
+        </table>
+    </section>
+</main>
+<div class="footer">Demo dashboard · reads the live engine snapshot every second · controls call the admin API.</div>
+<script>
+async function refresh() {
+    try {
+        const state = await (await fetch('/admin/state')).json();
+        document.getElementById('clock').textContent = 'updated ' + new Date(state.timestampMillis).toLocaleTimeString();
+        const g = state.globalLimiter;
+        document.getElementById('global').textContent = g.algorithm;
+        document.getElementById('globalBody').innerHTML =
+            `<tr><td>${g.limit}</td><td>${g.inFlight}</td></tr>`;
+
+        const clusters = document.getElementById('clusters');
+        clusters.innerHTML = state.clusters.map(c => {
+            const breakerClass = c.circuit.state === 'CLOSED' ? 'ok' : (c.circuit.state === 'HALF_OPEN' ? 'warn' : 'bad');
+            const fill = Math.min(100, Math.round(100 * c.limiter.inFlight / Math.max(1, c.limiter.limit)));
+            const endpoints = c.endpoints.map(e => {
+                const o = e.outlier;
+                const status = o.ejected ? '<span class="bad">EJECTED</span>' :
+                    (o.probing ? '<span class="warn">PROBING</span>' : '<span class="ok">UP</span>');
+                return `<tr>
+                  <td>${e.id}</td><td>${e.uri}</td><td>${status}</td>
+                  <td>${e.inFlight}</td><td>${e.ewmaRttMillis.toFixed(1)} ms</td>
+                  <td>${e.requests}</td><td>${e.failures}</td>
+                  <td>${o.ejectionCount}</td><td>${o.consecutiveFailures}</td></tr>`;
+            }).join('');
+            return `<div style="margin-bottom:16px">
+              <div class="row" style="justify-content:space-between">
+                <strong>${c.id}</strong>
+                <span class="pill">${c.strategy} · limit ${c.limiter.limit} · inflight ${c.limiter.inFlight}
+                  · rtt ${c.limiter.shortRttMillis.toFixed(1)}ms · <span class="${breakerClass}">${c.circuit.state}</span>
+                  · ejected ${c.ejectedHosts}/${c.endpoints.length}</span>
+                <span class="row">
+                  <input id="limit-${c.id}" type="number" min="1" value="${c.limiter.limit}" style="width:74px"/>
+                  <button onclick="setLimit('${c.id}')">set limit</button>
+                  <button onclick="breaker('${c.id}','open')">open breaker</button>
+                  <button onclick="breaker('${c.id}','close')">close</button>
+                </span>
+              </div>
+              <div class="bar" style="margin:8px 0"><i style="width:${fill}%"></i></div>
+              <table><thead><tr><th>endpoint</th><th>uri</th><th>state</th><th>inflight</th><th>ewma</th><th>requests</th><th>failures</th><th>ejections</th><th>consec. failures</th></tr></thead>
+              <tbody>${endpoints}</tbody></table>
+            </div>`;
+        }).join('');
+
+        const routes = document.getElementById('routes');
+        routes.innerHTML = state.routes.map(r => `<tr>
+            <td>${r.id}</td><td>${r.match}</td><td>${r.cluster}</td>
+            <td>${r.limiter.inFlight} / ${r.limiter.limit} (max ${r.maxConcurrency})</td>
+            <td>${r.attempts}</td><td>${r.sheds}</td><td>${r.retries}</td><td>${r.mirrored}</td>
+            <td><input id="mirror-${r.id}" type="number" min="0" max="100" value="0" style="width:64px"/>
+                <button onclick="setMirror('${r.id}')">%</button></td>
+        </tr>`).join('');
+    } catch (e) {
+        document.getElementById('clock').textContent = 'admin API unreachable: ' + e;
+    }
+}
+async function setLimit(cluster) {
+    const value = document.getElementById('limit-' + cluster).value;
+    await fetch(`/admin/clusters/${cluster}/limit?limit=${encodeURIComponent(value)}`, {method: 'POST'});
+    refresh();
+}
+async function breaker(cluster, action) {
+    await fetch(`/admin/clusters/${cluster}/breaker/${action}`, {method: 'POST'});
+    refresh();
+}
+async function setMirror(route) {
+    const value = document.getElementById('mirror-' + route).value;
+    await fetch(`/admin/routes/${route}/mirror?percentage=${encodeURIComponent(value)}`, {method: 'POST'});
+    refresh();
+}
+refresh();
+setInterval(refresh, 1000);
+</script>
+</body>
+</html>

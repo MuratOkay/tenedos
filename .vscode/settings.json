@@ -1,0 +1,28 @@
+{
+  "java.configuration.updateBuildConfiguration": "automatic",
+  "java.import.maven.enabled": true,
+  "java.import.gradle.enabled": false,
+  "java.project.importOnFirstTimeStartup": "automatic",
+  "java.configuration.runtimes": [
+    {
+      "name": "JavaSE-25",
+      "path": "/usr/lib/jvm/bellsoft-java25-amd64",
+      "default": true
+    }
+  ],
+  "java.import.exclusions": [
+    "**/target/**",
+    "**/.git/**",
+    "**/.notes/**"
+  ],
+  "java.compile.nullAnalysis.mode": "disabled",
+  "java.saveActions.organizeImports": true,
+  "jdk.advanced.disable.nbjavac": true,
+  "files.exclude": {
+    "**/target": true,
+    "**/test": false
+  },
+  "search.exclude": {
+    "**/target": true
+  }
+}

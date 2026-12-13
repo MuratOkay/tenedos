@@ -1,0 +1,16 @@
+server:
+  port: 24001
+  shutdown: graceful
+
+spring:
+  application:
+    name: demo-backend
+
+logging:
+  level:
+    tr.bitforge.tenedos: INFO
+
+demo:
+  instance: orders-1
+  grpc-port: 24100
+  grpc-enabled: true
