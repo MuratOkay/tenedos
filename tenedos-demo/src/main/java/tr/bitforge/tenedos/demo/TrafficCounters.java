@@ -1,17 +1,18 @@
 package tr.bitforge.tenedos.demo;
 
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.stereotype.Component;
-import org.springframework.web.servlet.HandlerInterceptor;
-import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
-import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.web.filter.OncePerRequestFilter;
 
+import java.io.IOException;
 import java.util.concurrent.atomic.LongAdder;
 
 /** Counts total and shadow (mirrored) requests so the demo can prove traffic mirroring worked. */
 @Component
-public class TrafficCounters implements WebMvcConfigurer, HandlerInterceptor {
+public class TrafficCounters extends OncePerRequestFilter {
 
     private final LongAdder total = new LongAdder();
     private final LongAdder shadow = new LongAdder();
@@ -30,16 +31,12 @@ public class TrafficCounters implements WebMvcConfigurer, HandlerInterceptor {
     }
 
     @Override
-    public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(this);
-    }
-
-    @Override
-    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
+                                    FilterChain filterChain) throws ServletException, IOException {
         total.increment();
         if (request.getHeader("x-tenedos-shadow") != null) {
             shadow.increment();
         }
-        return true;
+        filterChain.doFilter(request, response);
     }
 }

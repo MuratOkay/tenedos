@@ -4,6 +4,8 @@
     "vscjava.vscode-spring-boot-dashboard"
   ],
   "unwantedRecommendations": [
-    "oracle.oracle-java"
+    "oracle.oracle-java",
+    "georgewfraser.vscode-javac",
+    "jetbrains.intellij-server"
   ]
 }

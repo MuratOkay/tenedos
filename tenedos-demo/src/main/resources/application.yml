@@ -1,16 +1,29 @@
+# Defaults for a standalone demo backend ("orders-1"). scripts/run-demo.sh keeps this file as
+# the template and overrides the identity/ports per instance; any value can also be supplied via
+# relaxed-binding env vars (DEMO_INSTANCE, DEMO_GRPC_PORT, SERVER_PORT, ...).
 server:
   port: 24001
   shutdown: graceful
 
 spring:
   application:
+    # Logical service name shared by every instance; `demo.instance` below is the identity.
     name: demo-backend
+  threads:
+    virtual:
+      # The fault injector and /api/slow block on Thread.sleep. Virtual threads keep the demo's
+      # own Tomcat pool from becoming the bottleneck the proxy is supposed to observe.
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 10s
 
 logging:
   level:
-    tr.bitforge.tenedos: INFO
+    # Bracket notation keeps the dotted logger name intact; the quotes are required because a
+    # YAML flow sequence starts with '['.
+    "[tr.bitforge.tenedos]": INFO
 
 demo:
-  instance: orders-1
-  grpc-port: 24100
-  grpc-enabled: true
+  instance: orders-1   # orders-1 | orders-2 | shadow, overridden per process
+  grpc-port: 24100     # 24100 (orders-1) or 24101 (orders-2)
+  grpc-enabled: true   # false for the HTTP-only shadow backend

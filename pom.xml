@@ -30,6 +30,10 @@
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
+        <!-- JDK 23+ does not run annotation processors unless explicitly enabled. The demo and
+             server modules use spring-boot-configuration-processor to publish property metadata. -->
+        <maven.compiler.proc>full</maven.compiler.proc>
+
         <!--
           The HTTP/3 incubator codec (0.0.30.Final) is compiled against Netty 4.1.122.Final.
           Boot 4.2 manages Netty 4.2.x, so the data plane pins Netty to the exact version the

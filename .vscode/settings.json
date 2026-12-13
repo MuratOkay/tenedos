@@ -16,8 +16,10 @@
     "**/.notes/**"
   ],
   "java.compile.nullAnalysis.mode": "disabled",
-  "java.saveActions.organizeImports": true,
-  "jdk.advanced.disable.nbjavac": true,
+  "editor.codeActionsOnSave": {
+    "source.organizeImports": "explicit"
+  },
+  "jdk.advanced.disable.nbjavac": false,
   "files.exclude": {
     "**/target": true,
     "**/test": false

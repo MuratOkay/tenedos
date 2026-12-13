@@ -25,8 +25,8 @@ management:
 
 logging:
   level:
-    tr.bitforge.tenedos: INFO
-    io.netty: WARN
+    "[tr.bitforge.tenedos]": INFO
+    "[io.netty]": WARN
 
 tenedos:
   http:

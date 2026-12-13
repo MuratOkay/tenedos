@@ -251,7 +251,7 @@ class HttpTransportIntegrationTest {
 
     private static JsonNode findRoute(JsonNode state, String routeId) {
         for (JsonNode route : state.path("routes")) {
-            if (route.path("id").asText().equals(routeId)) {
+            if (route.path("id").asString().equals(routeId)) {
                 return route;
             }
         }

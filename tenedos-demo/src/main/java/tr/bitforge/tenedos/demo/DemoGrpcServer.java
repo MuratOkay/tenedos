@@ -7,7 +7,6 @@ import io.grpc.netty.shaded.io.grpc.netty.NettyServerBuilder;
 import io.grpc.stub.ServerCalls;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
 
@@ -47,12 +46,10 @@ public class DemoGrpcServer implements SmartLifecycle {
     private final String instance;
     private Server server;
 
-    public DemoGrpcServer(@Value("${demo.grpc-port:9100}") int port,
-                          @Value("${demo.grpc-enabled:true}") boolean enabled,
-                          @Value("${demo.instance:backend}") String instance) {
-        this.port = port;
-        this.enabled = enabled;
-        this.instance = instance;
+    public DemoGrpcServer(DemoProperties properties) {
+        this.port = properties.grpcPort();
+        this.enabled = properties.grpcEnabled();
+        this.instance = properties.instance();
     }
 
     @Override
