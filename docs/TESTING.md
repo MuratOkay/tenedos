@@ -61,6 +61,7 @@ mvn test                                   # everything
 mvn -pl tenedos-core test                  # core only, <2 s
 mvn -pl tenedos-server -am -Dtest=HttpTransportIntegrationTest test
 mvn -pl tenedos-server -am -Dtest=GrpcTransportIntegrationTest#propagatesUpstreamStatusCodes test
+scripts/check-packages.sh                  # package/folder/naming guard
 ```
 
 Requires JDK 25 and Maven 3.9+. No Docker, no external services.
